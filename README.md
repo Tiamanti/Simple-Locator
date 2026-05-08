@@ -4,6 +4,7 @@ Android app (Kotlin + Jetpack Compose) that demonstrates GPS positioning with li
 
 ## Features
 
+- **Offline world map** — Canvas-rendered map from bundled Natural Earth 1:110m polygons; shows your position as a red dot with an accuracy ring; supports pinch-zoom (0.5×–50×) and pan; auto-centers at 3× zoom on first GPS fix; no network required
 - **Real-time satellite monitor** — lists every visible satellite with SVID, constellation, C/N0 (signal strength bars), elevation, azimuth, and used-in-fix indicator via `GnssStatus.Callback`
 - **Raw pseudorange collection** — `GnssMeasurementsEvent.Callback` captures signal travel time per satellite and computes pseudoranges (c × travel time)
 - **Weighted Least Squares (WLS) solver** — custom positioning engine that weights each satellite by its linear C/N0 power ratio and iterates until convergence
@@ -28,10 +29,17 @@ app/src/main/java/com/example/simplelocator/
 │   ├── WlsSolver.kt              # WLS algorithm + ECEF ↔ geodetic conversion
 │   ├── DeadReckoningTracker.kt   # IMU dead reckoning
 │   └── GnssRepository.kt        # All callbacks + solver orchestration
+├── map/
+│   ├── MapProjection.kt          # Web Mercator lon/lat → normalised [0,1] coords
+│   └── WorldMapParser.kt         # GeoJSON parser → cached polygon ring list
 ├── ui/
 │   ├── LocationViewModel.kt      # AndroidViewModel wrapping GnssRepository
-│   └── GnssScreen.kt            # Compose UI (satellite list, position card, badges)
+│   ├── GnssScreen.kt            # Compose UI (map + satellite list + position card)
+│   └── GnssMapView.kt           # Canvas offline map composable
 └── MainActivity.kt               # Permission request + ViewModel setup
+
+app/src/main/assets/
+└── ne_110m_countries.geojson     # Natural Earth 1:110m country polygons (public domain, ~839 KB)
 ```
 
 ## How the WLS solver works
@@ -106,12 +114,29 @@ Epoch modulus T by constellation:
 
 Sanity bounds: 50 ms – 150 ms travel time (≈ 15 000 – 45 000 km range).
 
+## Offline map
+
+The map is rendered entirely from a bundled GeoJSON asset using the Android Canvas API — no map SDK, no network requests.
+
+**Projection**: Web Mercator (EPSG:3857).  
+`x = (lon + 180) / 360`  
+`y = (1 − ln(tan(π/4 + latRad/2)) / π) / 2`
+
+**Geometry**: Natural Earth 1:110m country polygons (public domain, ~839 KB). Parsed once per process on the IO thread; converted to normalised [0,1] coordinates and cached.
+
+**Rendering**: each polygon ring is drawn as a `Path` via `DrawScope.drawPath()`. Per-frame transform:  
+`px = (normX − 0.5) × scale × canvasWidth + canvasCenter.x + panOffset.x`
+
+**Resolution**: ~10 km at continent scale. Adequate to determine country/region; coastlines look coarse at zoom > 5×.
+
 ## Dependencies added
 
 ```kotlin
 implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1")
 implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.1")
 ```
+
+The offline map uses `org.json.JSONObject` (built into Android) and standard Compose Foundation APIs — no additional dependencies.
 
 All other dependencies were already present in the template.
 
@@ -132,3 +157,5 @@ The `PositionFix.inAirplaneMode` flag is stamped on every emitted state so the U
 - Dead reckoning drifts within seconds without GPS correction due to accelerometer bias integration.
 - No RTK, SBAS corrections, or multipath mitigation.
 - GLONASS pseudoranges use GPS-epoch receive time against GLONASS-epoch transmit time — this introduces a constant offset absorbed by the clock bias term and is acceptable for a demo.
+- Map polygon detail is 1:110m (continent-level); coastlines look coarse when zoomed past ~5×.
+- Polygons crossing the anti-meridian (180° longitude) may draw a stray line across the map in rare edge cases.

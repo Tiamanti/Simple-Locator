@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +59,15 @@ fun GnssScreen(viewModel: LocationViewModel, modifier: Modifier = Modifier) {
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                GnssMapView(
+                    fix = fix,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            }
             if (fix.inAirplaneMode) {
                 item { AirplaneModeBanner() }
             }

@@ -20,9 +20,18 @@ com.example.simplelocator
 ├── gnss/WlsSolver.kt              — WLS algorithm (object, no dependencies)
 ├── gnss/DeadReckoningTracker.kt   — IMU integration (class, holds state)
 ├── gnss/GnssRepository.kt        — Registers all callbacks; calls solver; emits StateFlow
+├── map/MapProjection.kt           — Web Mercator lon/lat → normalised [0,1] coords
+├── map/WorldMapParser.kt          — GeoJSON parser; caches polygon ring list
 ├── ui/LocationViewModel.kt        — AndroidViewModel; owns GnssRepository
-├── ui/GnssScreen.kt              — Compose UI
+├── ui/GnssScreen.kt              — Compose UI (LazyColumn with map at top)
+├── ui/GnssMapView.kt             — Canvas-based offline map composable
 └── MainActivity.kt                — Permission + ViewModel wiring
+```
+
+Assets:
+```
+app/src/main/assets/
+└── ne_110m_countries.geojson      — Natural Earth 1:110m country polygons (~839 KB, public domain)
 ```
 
 ## Key design decisions
@@ -78,6 +87,25 @@ Verified: device flat face-up at rest → f_device ≈ [0,0,9.81] → a_linear_U
 - Satellite list sorted by C/N0 descending (strongest first).
 - `FixMethodBadge` uses filled background + border with the fix-method colour.
 - Uses `collectAsState()` (not `collectAsStateWithLifecycle`) to avoid an extra dependency.
+- `GnssMapView` is the first `item` in the `LazyColumn` (300dp, rounded corners).
+
+### MapProjection.kt
+- `lonLatToNormalized(lon, lat)` → `Pair<Float, Float>` in [0,1]×[0,1] Web Mercator space.
+- Clamps latitude to ±85° before computing `ln(tan(π/4 + latRad/2))` to avoid overflow at poles.
+
+### WorldMapParser.kt
+- Parses `ne_110m_countries.geojson` from `assets/` via `org.json.JSONObject` (no extra dependency — built into Android).
+- Handles both `"Polygon"` and `"MultiPolygon"` geometry types; takes only the exterior ring (index 0) of each polygon.
+- Converts lon/lat to normalised Web Mercator on the IO thread; stores as flat `FloatArray` `[x0,y0,x1,y1,…]`.
+- Result is cached in a `@Volatile` companion field so the asset is only read once per process.
+
+### GnssMapView.kt
+- `LaunchedEffect(Unit)` parses polygons on `Dispatchers.IO`; spinner shown until ready.
+- Viewport state: `scale` (0.5–50, default 1.0 = world fits canvas width), `panX`/`panY` pixel offsets.
+- `LaunchedEffect(fix.hasFix, canvasWidthPx)` auto-centers at scale=3 the first time a fix arrives.
+- Pixel ← normalised: `px = (nx − 0.5) × scale × mapSize + cx + panX` (same formula for y).
+- Accuracy ring radius in pixels: `accuracyMeters / (40_075_016.7 / (mapSize × scale))`.
+- Gestures via `detectTransformGestures` (pinch-zoom + pan); `onSizeChanged` captures canvas size for auto-center.
 
 ## Permissions
 
@@ -115,3 +143,6 @@ Detected via `Settings.Global.AIRPLANE_MODE_ON` (initial read) + `BroadcastRecei
 - **GLONASS timing**: GLONASS uses its own epoch; the current modulo-day approach absorbs the GLONASS–GPS time offset into the clock bias term, which is acceptable for demonstration but not production-grade.
 - **Dead reckoning**: accelerometer bias accumulates as a double integral — accuracy degrades within ~10 seconds. Adding a zero-velocity detector (ZUPT) or barometer would help.
 - **UI**: no sky plot (azimuth/elevation polar diagram); satellite rows are not animated.
+- **Map polygon detail**: Natural Earth 1:110m is continent-level resolution (~10 km); coastlines look coarse when zoomed past ~5×. Replacing with 1:10m data (~3 MB) would improve sharpness at country scale.
+- **Map anti-meridian**: polygons crossing 180° longitude (Russia, Fiji, Alaska) may draw a stray line across the map; Natural Earth 110m already splits most of these, but edge cases exist.
+- **Map tile caching**: the current renderer re-draws all polygons every frame. For a production map, a tile-based approach with pre-rasterised bitmaps would be far more efficient at high zoom.
