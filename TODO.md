@@ -1,0 +1,1 @@
+Add Airplane mode detection and disable Dead Reckoning in it as it would be useless on plane.

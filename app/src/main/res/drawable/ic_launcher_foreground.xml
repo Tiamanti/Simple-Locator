@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive icon foreground — 108×108dp canvas, safe zone 18–90dp on each axis.
+  Simple GNSS satellite signal icon: a circle (satellite body) with two arcs.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Satellite body (small filled circle, centred in safe zone) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,46 A8,8 0 1,1 54,62 A8,8 0 1,1 54,46 Z"/>
+
+    <!-- Inner signal arc -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:fillColor="@android:color/transparent"
+        android:strokeLineCap="round"
+        android:pathData="M40,40 A19.8,19.8 0 0,1 68,40"/>
+
+    <!-- Outer signal arc -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4"
+        android:fillColor="@android:color/transparent"
+        android:strokeLineCap="round"
+        android:pathData="M33,33 A29.7,29.7 0 0,1 75,33"/>
+
+    <!-- Signal dot (below the arcs, representing the receiver) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,68 A4,4 0 1,1 54,76 A4,4 0 1,1 54,68 Z"/>
+
+    <!-- Vertical line connecting arcs to receiver dot -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,62 L54,68"/>
+
+</vector>
