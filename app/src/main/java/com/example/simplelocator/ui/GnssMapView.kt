@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -21,10 +22,11 @@ import com.example.simplelocator.map.WorldMapParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val OceanColor = Color(0xFF1565C0)
-private val LandColor  = Color(0xFF388E3C)
-private val DotColor   = Color(0xFFFF5252)
-private val RingColor  = Color(0x44FF5252)
+private val OceanColor  = Color(0xFF1565C0)
+private val LandColor   = Color(0xFF388E3C)
+private val BorderColor = Color(0xFF1B5E20)
+private val DotColor    = Color(0xFFFF5252)
+private val RingColor   = Color(0x44FF5252)
 
 @Composable
 fun GnssMapView(fix: PositionFix, modifier: Modifier = Modifier) {
@@ -86,6 +88,7 @@ fun GnssMapView(fix: PositionFix, modifier: Modifier = Modifier) {
                 }
                 path.close()
                 drawPath(path, color = LandColor)
+                drawPath(path, color = BorderColor, style = Stroke(width = 1.5f))
             }
 
             if (fix.hasFix) {
